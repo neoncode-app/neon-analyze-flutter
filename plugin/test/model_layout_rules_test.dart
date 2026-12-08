@@ -226,6 +226,20 @@ abstract final class VernakSampleCardsDimens {
         ["'package:flutter/material.dart'", "'package:test/pages/x_page.dart'", 'CatalogPreview', 'VernakSampleCardsDimens'],
       );
 
+  Future<void> test_material_ui_in_model_is_flagged() => expectIn(
+        'model/widget_catalog/widget_catalog_entry.dart',
+        '''
+import 'package:material_ui/material_ui.dart';
+
+class CatalogPreview extends StatelessWidget {
+  const CatalogPreview();
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+''',
+        ["'package:material_ui/material_ui.dart'", 'CatalogPreview'],
+      );
+
   Future<void> test_foundation_is_clean() => expectIn(
         'model/vernak/vernak_banner.dart',
         "import 'package:flutter/foundation.dart';\n\nclass VernakBanner {}\n",

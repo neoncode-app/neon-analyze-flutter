@@ -14,9 +14,24 @@ String unitPath(AstNode node) {
 /// App code: a file under `lib/` that is not generated.
 bool isAppSource(String path) => path.contains('/lib/') && !path.endsWith('.g.dart') && !path.endsWith('.freezed.dart');
 
-/// Whether [element] is declared in [package].
-bool isFromPackage(Element? element, String package) =>
-    element?.library?.uri.toString().startsWith('package:$package/') ?? false;
+/// The packages a rule asking for package `flutter` means: the framework and
+/// the design libraries Flutter 3.47 decoupled from it (`package:flutter/material.dart`
+/// is now `package:material_ui`, `cupertino.dart` is `package:cupertino_ui`).
+/// Without them every Material rule (`Icons`, `Scaffold`, `showModalBottomSheet`…)
+/// would go silent once an app migrates (rule `material_ui`).
+const flutterFrameworkPackages = {'flutter', 'material_ui', 'cupertino_ui'};
+
+/// Whether the library [uri] belongs to [package]; `flutter` also matches
+/// [flutterFrameworkPackages].
+bool isPackageUri(String? uri, String package) {
+  if (uri == null) return false;
+  final packages = package == 'flutter' ? flutterFrameworkPackages : {package};
+  return packages.any((name) => uri.startsWith('package:$name/'));
+}
+
+/// Whether [element] is declared in [package] (`flutter` includes
+/// [flutterFrameworkPackages]).
+bool isFromPackage(Element? element, String package) => isPackageUri(element?.library?.uri.toString(), package);
 
 /// Whether [type] is, or extends / implements, the class [name] of [package].
 /// With a null [package] any library matches (app classes such as BaseCubit).

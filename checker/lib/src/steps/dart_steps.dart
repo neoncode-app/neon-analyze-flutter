@@ -56,8 +56,45 @@ final class FormatStep extends CheckStep {
   }
 }
 
+/// The data-driven fix of Flutter 3.47+ that moves `package:flutter/material.dart`
+/// / `cupertino.dart` to the standalone packages `material_ui` / `cupertino_ui`.
+/// The dry run lists it under `deprecated_member_use`; `--code` selects it by
+/// this name.
+const migrateDesignWidgets = 'migrate_design_widgets';
+
+/// The files a `dart fix --dry-run` output proposes fixes for: the unindented
+/// `*.dart` lines (each followed by its indented `code - N fix` lines).
+List<String> dartFixFiles(String dryRunStdout) => [
+      for (final line in dryRunStdout.split('\n'))
+        if (line.isNotEmpty && !line.startsWith(' ') && line.trim().endsWith('.dart')) line.trim(),
+    ];
+
+/// What the fix step does with the files in scope that have fixes: [apply]
+/// them file by file, or report [migrate] — files that still import Flutter's
+/// Material / Cupertino. That migration is project-wide (one design library for
+/// the whole app); applied to single files it splits Material between two
+/// libraries whose types do not mix, and the app stops compiling.
+({List<String> apply, List<String> migrate}) planDartFix({
+  required List<String> withFixes,
+  required Set<String> migration,
+}) =>
+    (
+      apply: [
+        for (final file in withFixes)
+          if (!migration.contains(file)) file
+      ],
+      migrate: [
+        for (final file in withFixes)
+          if (migration.contains(file)) file
+      ],
+    );
+
 /// `dart fix --apply` (core analyzer fixes; plugin fixes cannot be
 /// applied from the command line). With `--ci` it only checks.
+///
+/// Never applies [migrateDesignWidgets] to single files: such a file is
+/// reported (`material_ui_migration`) with the project-wide command, and its
+/// other fixes wait until the app has migrated (rule `material_ui`).
 final class FixStep extends CheckStep {
   const FixStep();
 
@@ -68,10 +105,10 @@ final class FixStep extends CheckStep {
   String get name => 'fix';
 
   @override
-  String get description => 'dart fix --apply (auto-fix)';
+  String get description => 'dart fix --apply (auto-fix; never the project-wide material_ui migration)';
 
   @override
-  Set<String> get rules => const {'dart_fix'};
+  Set<String> get rules => const {'dart_fix', 'material_ui_migration'};
 
   @override
   bool appliesTo(CheckContext context) => context.dartFiles.isNotEmpty;
@@ -83,14 +120,30 @@ final class FixStep extends CheckStep {
     final dryRun = await runProcess(context.root, 'dart', ['fix', '--dry-run', '.']);
     final inScope = context.dartFiles.toSet();
     final withFixes = [
-      for (final line in dryRun.stdout.split('\n'))
-        if (line.isNotEmpty && !line.startsWith(' ') && line.endsWith('.dart') && inScope.contains(line.trim()))
-          line.trim(),
+      for (final file in dartFixFiles(dryRun.stdout))
+        if (inScope.contains(file)) file
+    ];
+    final migration = withFixes.isEmpty
+        ? const <String>{}
+        : dartFixFiles(
+            (await runProcess(context.root, 'dart', ['fix', '--dry-run', '--code=$migrateDesignWidgets', '.'])).stdout,
+          ).toSet();
+    final plan = planDartFix(withFixes: withFixes, migration: migration);
+    final findings = [
+      for (final file in plan.migrate)
+        Finding(
+          rule: 'material_ui_migration',
+          file: file,
+          message: 'Material / Cupertino moved to package:material_ui / cupertino_ui; migrate the whole app at '
+              'once, never file by file: `dart fix --apply --code=$migrateDesignWidgets .`, then the '
+              'localizations and MaterialUiCompatibilityBridge (rule material_ui)',
+        ),
     ];
     if (!context.fix) {
       return StepResult(
         findings: [
-          for (final file in withFixes)
+          ...findings,
+          for (final file in plan.apply)
             Finding(
                 rule: 'dart_fix',
                 file: file,
@@ -98,10 +151,10 @@ final class FixStep extends CheckStep {
         ],
       );
     }
-    for (final file in withFixes) {
+    for (final file in plan.apply) {
       await runProcess(context.root, 'dart', ['fix', '--apply', file]);
     }
-    return StepResult(fixed: withFixes);
+    return StepResult(findings: findings, fixed: plan.apply);
   }
 }
 

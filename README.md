@@ -277,7 +277,7 @@ only when a pack of the app lists it and the run touches what it checks.
 | --- | --- | --- | --- |
 | `config_sync` | core | `neon_check.yaml` is valid; the analyzer section matches the packs | yes |
 | `format` | core | `dart format --line-length 120` | yes |
-| `fix` | core | `dart fix --apply` (core fixes; plugin fixes are IDE-only) | yes |
+| `fix` | core | `dart fix --apply` (core fixes; plugin fixes are IDE-only); never the project-wide Material migration `migrate_design_widgets`, which it reports as `material_ui_migration` with the command (rule `material_ui`) | yes |
 | `analyze` | core | `dart analyze` on the root (`--all`) or on file paths, then the ratchet | no |
 | `ignores` | core | no `// ignore:` for a `[NEON]` rule | no |
 | `rule_docs` | core | every written ESME rule that governs app code ends with an `Enforced by:` or `Not enforced:` line, and the checks it names exist (skips without an export) | no |
@@ -559,7 +559,7 @@ Data models. Enums in lib/model/enums/<scope>/, one declaration per model file, 
 | --- | --- |
 | `enum_in_enums_folder` | every enum of app code lives in its own file `lib/model/enums/<scope>/<name>.dart` (role `enums`: the scope folders, `common/` or a project), the file named after it; enums of pages, cubits, states, features, utils and other model folders, private ones included, are findings. Only the kit's variant enums in `lib/global_widgets/**/*_dimens.dart` stay; a kit enum declared beside its widget is reported with the piece's dimens as its place (NCC0000065) |
 | `one_declaration_per_model_file` | a file of the `model` role declares one class, enum, mixin, extension, extension type or typedef; every further one is reported (generated parts skipped) |
-| `models_only_in_model` | outside the `model` role no class with a `fromJson` constructor / static method, a `toJson` method or `@JsonSerializable`, and no class (widgets and `*Labels` aside) in a `*_model.dart` / `*_models.dart` file; inside it no widget or `State`, no `*Dimens` class, no import of `package:flutter/material.dart` / `widgets.dart` / `cupertino.dart` (`Color` comes from `dart:ui`) and no import of a UI file (pages, features, the kit) |
+| `models_only_in_model` | outside the `model` role no class with a `fromJson` constructor / static method, a `toJson` method or `@JsonSerializable`, and no class (widgets and `*Labels` aside) in a `*_model.dart` / `*_models.dart` file; inside it no widget or `State`, no `*Dimens` class, no import of `package:flutter/material.dart` / `widgets.dart` / `cupertino.dart` or `package:material_ui` / `cupertino_ui` (`Color` comes from `dart:ui`) and no import of a UI file (pages, features, the kit) |
 | `no_logic_in_models` | no top-level function (or top-level getter / setter) in the `model` role: parsing through json_serializable and its converters, derived values as getters of the model, helpers in `lib/utils/` |
 | `model_uses_json_serializable` | in the `model` role a class with a `fromJson` constructor / static method or a `toJson` method is annotated `@JsonSerializable` and those members return the generated `_$XFromJson(json)` / `_$XToJson(this)`; special cases through `@JsonKey`, `@JsonEnum` and the converters of `package:neon_flutter_utils/json.dart`, project defaults in the app's `build.yaml` (NCC0000066). `JsonConverter` implementations are no models |
 | `no_dynamic_in_models` | no field, constructor parameter or getter of a class, enum or mixin in the `model` role is `dynamic`, `Object` / `Object?` or has one of them as a type argument (`Map<String, dynamic>`, `List<dynamic>`); the `fromJson(Map<String, dynamic> json)` parameter, methods (`toJson()`), `this.x` parameters (the field is reported) and getters overriding an inherited one (`body` of a neonapi request) are allowed |
@@ -716,6 +716,26 @@ Plugin quick fixes are IDE-only. `dart fix --apply` does not apply them
 ("Nothing to fix!"), and `dart fix --code=<plugin rule>` rejects the code as
 unknown (verified on Dart 3.12.2 with `analysis_server_plugin` 0.3.10). Bulk
 mechanical migrations need a codemod script instead.
+
+## Material and Cupertino as packages (Flutter 3.47+)
+
+Flutter 3.47 deprecated `package:flutter/material.dart` and `cupertino.dart`; the
+libraries now live in the packages `material_ui` and `cupertino_ui` (rule
+`material_ui`, NCI0000044).
+
+- **Every rule that asks for package `flutter` also matches `material_ui` and
+  `cupertino_ui`** (`flutterFrameworkPackages` in
+  `plugin/lib/src/support/ast_support.dart`, used by `isFromPackage` and the
+  banned-API tables), so `Icons`, `Scaffold`, `showModalBottomSheet` and the rest
+  stay banned after an app migrates. Their classes are copies, not re-exports,
+  which the test stubs mirror.
+- **The migration is project-wide.** Material types of the two libraries do not
+  mix (`ThemeData`, `DatePickerEntryMode`), so the `fix` step never applies the
+  data-driven fix `migrate_design_widgets` to single files: it reports each file
+  in scope that still imports Flutter's Material as `material_ui_migration` and
+  applies the other fixes of the remaining files. Migrate the app at once:
+  `dart fix --apply --code=migrate_design_widgets .`, then the localizations and
+  `MaterialUiCompatibilityBridge` (see the rule).
 
 ## Adding or changing rules
 

@@ -16,6 +16,15 @@ void addStubPackages(AnalysisRuleTest test) {
     ..addFile('lib/cupertino.dart', "export 'src/stubs.dart';")
     ..addFile('lib/services.dart', "export 'src/stubs.dart';")
     ..addFile('lib/foundation.dart', "export 'src/stubs.dart';");
+  // Flutter 3.47 decoupled Material and Cupertino into their own packages
+  // (rule material_ui). Their classes are copies, not re-exports: an element
+  // of material_ui is declared in package:material_ui, like in the real one.
+  test.newPackage('material_ui')
+    ..addFile('lib/src/stubs.dart', _flutterStubs)
+    ..addFile('lib/material_ui.dart', "export 'src/stubs.dart';");
+  test.newPackage('cupertino_ui')
+    ..addFile('lib/src/stubs.dart', _flutterStubs)
+    ..addFile('lib/cupertino_ui.dart', "export 'src/stubs.dart';");
   test.newPackage('intl').addFile('lib/intl.dart', r'''
 class DateFormat {
   DateFormat([String? pattern]);

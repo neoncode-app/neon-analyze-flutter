@@ -220,6 +220,27 @@ class UseKitWidgetsTest extends AnalysisRuleTest {
     }
   }
 
+  Future<void> test_violation_per_row_after_the_material_ui_migration() async {
+    // NCI0000044: Material now comes from package:material_ui; every row of
+    // package flutter must still fire there, not go silent after a migration.
+    const materialUi = "import 'package:material_ui/material_ui.dart';\n";
+    for (final (index, violation) in _violations.indexed) {
+      if (_row(violation.row).optIn || !violation.source.startsWith(_material)) continue;
+      final source = violation.source.replaceFirst(_material, materialUi);
+      final path = '$testPackageLibPath/pages/material_ui_$index.dart';
+      newFile(path, source);
+      await assertDiagnosticsInFile(
+        path,
+        lintsAt(this, source, violation.flagged, messageContainsAll: [_row(violation.row).replacement]),
+      );
+    }
+  }
+
+  Future<void> test_cupertino_ui_counts_as_flutter() async {
+    const source = "import 'package:cupertino_ui/cupertino_ui.dart';\nObject f() => [GestureDetector(), Icons.add];";
+    await assertDiagnostics(source, lintsAt(this, source, ['GestureDetector', 'Icons.add']));
+  }
+
   Future<void> test_owner_file_may_use_its_row() async {
     for (final (index, violation) in _violations.indexed) {
       final row = _row(violation.row);
