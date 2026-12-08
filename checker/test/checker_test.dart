@@ -21,6 +21,50 @@ void _write(Directory dir, String path, [String content = '']) => File('${dir.pa
   ..writeAsStringSync(content);
 
 void main() {
+  group('fix step', () {
+    const dryRun = '''Computing fixes in app (dry run)...
+
+3 proposed fixes in 3 files.
+
+lib/a.dart
+  deprecated_member_use - 1 fix
+
+lib/pages/b_page/b_page.dart
+  prefer_const_constructors - 2 fixes
+  deprecated_member_use - 1 fix
+
+test/c_test.dart
+  unused_import - 1 fix
+
+To fix an individual diagnostic, run one of:
+  dart fix --apply --code=deprecated_member_use .
+''';
+
+    test('the dry run names the files with fixes, not their codes or the hints', () {
+      expect(dartFixFiles(dryRun), ['lib/a.dart', 'lib/pages/b_page/b_page.dart', 'test/c_test.dart']);
+      expect(dartFixFiles('Computing fixes in app (dry run)...\n\nNothing to fix!\n'), isEmpty);
+    });
+
+    test('a file that still imports Flutter Material is reported, never migrated alone', () {
+      final plan = planDartFix(
+        withFixes: ['lib/a.dart', 'lib/pages/b_page/b_page.dart', 'test/c_test.dart'],
+        migration: {'lib/a.dart', 'lib/pages/b_page/b_page.dart', 'lib/out_of_scope.dart'},
+      );
+      expect(plan.apply, ['test/c_test.dart']);
+      expect(plan.migrate, ['lib/a.dart', 'lib/pages/b_page/b_page.dart']);
+    });
+
+    test('an app on material_ui gets every fix applied', () {
+      final plan = planDartFix(withFixes: ['lib/a.dart'], migration: const {});
+      expect(plan.apply, ['lib/a.dart']);
+      expect(plan.migrate, isEmpty);
+    });
+
+    test('the migration finding is a known check', () {
+      expect(const FixStep().rules, containsAll(['dart_fix', 'material_ui_migration']));
+    });
+  });
+
   group('ratchet', () {
     RatchetResult check(Baseline baseline, List<Finding> findings, {Set<String> zero = const {}, bool lower = true}) =>
         ratchet(

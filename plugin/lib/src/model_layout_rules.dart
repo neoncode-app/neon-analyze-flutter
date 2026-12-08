@@ -188,8 +188,8 @@ class _OneDeclarationVisitor extends SimpleAstVisitor<void> {
 /// in a cubit folder, `pricing_tier_models.dart` in the kit).
 ///
 /// Inside it: UI. A widget or `State` class, a `*Dimens` class, an import of
-/// `package:flutter/material.dart` / `widgets.dart` / `cupertino.dart`
-/// (`Color` comes from `dart:ui`) and an import of the UI roles (pages,
+/// `package:flutter/material.dart` / `widgets.dart` / `cupertino.dart` or of
+/// `package:material_ui` / `cupertino_ui` (`Color` comes from `dart:ui`) and an import of the UI roles (pages,
 /// features, the widget kit).
 class ModelsOnlyInModel extends AnalysisRule {
   ModelsOnlyInModel() : super(name: 'models_only_in_model', description: _desc);
@@ -210,6 +210,8 @@ class ModelsOnlyInModel extends AnalysisRule {
     'package:flutter/material.dart',
     'package:flutter/widgets.dart',
     'package:flutter/cupertino.dart',
+    'package:material_ui/material_ui.dart',
+    'package:cupertino_ui/cupertino_ui.dart',
   };
 
   @override

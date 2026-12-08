@@ -6,6 +6,7 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/error/error.dart';
 
+import 'package:neon_lints/src/support/ast_support.dart';
 import 'package:neon_lints/src/support/layer_folders.dart';
 import 'package:neon_lints/src/support/rule_layout.dart';
 
@@ -54,7 +55,8 @@ typedef BannedApiCondition = bool Function(AstNode node);
 ///    with `constructors: {}` a row bans only that.
 ///
 /// [package] is a pub package name (`flutter`, `intl`) or an SDK library
-/// (`dart:io`, `dart:convert`). [scope], [onlyIn] and [exceptIn] limit the
+/// (`dart:io`, `dart:convert`); `flutter` also covers `material_ui` and
+/// `cupertino_ui` ([flutterFrameworkPackages]). [scope], [onlyIn] and [exceptIn] limit the
 /// row to some code (layout roles), and [when] adds a condition on the node.
 final class BannedApi {
   const BannedApi({
@@ -218,7 +220,7 @@ final class BannedApi {
   bool _isPackageLibrary(Element? element) {
     final uri = element?.library?.uri.toString();
     if (uri == null) return false;
-    return package.startsWith('dart:') ? uri == package : uri.startsWith('package:$package/');
+    return package.startsWith('dart:') ? uri == package : isPackageUri(uri, package);
   }
 
   /// Whether [element] is one of the banned classes.
@@ -260,7 +262,7 @@ final class BannedApi {
   bool bansSubtypeOf(Element? element) => subclassing && bansClass(element);
 
   /// Whether importing [uri] is banned.
-  bool bansImportOf(String? uri) => bansImport && (uri?.startsWith('package:$package/') ?? false);
+  bool bansImportOf(String? uri) => bansImport && isPackageUri(uri, package);
 }
 
 /// Whether [unit] declares a class named one of [names].
